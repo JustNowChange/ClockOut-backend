@@ -55,7 +55,10 @@ public class loginController {
             return Result.error("账号已被封禁: " + ban.getBanReason());
         }
 
+        // -----------------------------------------------------------------------------------------------
         // 记录本次登录时间与IP
+        // TODO 此处ip每次登录都会调用数据库
+        // 这里可能发生高并发超时导致登录失败
         String ip = getClientIp(request);
         userService.updateLastLogin(user.getUid(), ip);
 
@@ -81,7 +84,10 @@ public class loginController {
                 jwtProperties.getSecretKey(),
                 jwtProperties.getRefreshTtl(),
                 refreshClaims);
+        // -----------------------------------------------------------------------------------------------
 
+
+        // -----------------------------------------------------------------------------------------------
         // 单设备登录: 组装完整状态后整包覆盖写 auth:user:{uid}
         // 新jti覆盖旧jti, 旧设备/旧标签页下次请求即401下线(无需先SCAN删除)
         long now = System.currentTimeMillis();
@@ -96,8 +102,14 @@ public class loginController {
         if (ban != null) {
             banState.setBanType(ban.getBanType());
             banState.setReason(ban.getBanReason());
-            banState.setBanEnd(ban.getBanEnd() == null ? null
-                    : ban.getBanEnd().atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli());
+            banState.setBanEnd(ban.getBanEnd() == null
+                    ? null
+                    : ban.getBanEnd().atZone(java
+                                             .time
+                                             .ZoneId
+                                             .systemDefault())
+                      .toInstant()
+                      .toEpochMilli());
         } else {
             banState.setBanType(0);
             banState.setReason("");
@@ -107,6 +119,7 @@ public class loginController {
         AuthUserState authState = new AuthUserState();
         authState.setSession(sessionState);
         authState.setBan(banState);
+        // -----------------------------------------------------------------------------------------------
 
         // TTL=刷新令牌有效期(会话绝对有效期, 刷新不续期)
         userCacheUtils.saveAuthState(user.getUid(), authState, jwtProperties.getRefreshTtl());
